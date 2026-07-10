@@ -1,0 +1,236 @@
+---
+title: "Regenerate CV .tex from Google Sheet"
+format: html
+---
+
+This document reads the CV spreadsheet from a Google Sheet — columns
+`Section, Subsection, Subsubsection, entry_group, table_style, start_year,
+end_year, ongoing, peer_reviewed, hide, Details` — and rebuilds the original
+`longtblr`-based LaTeX file from it: same section/subsection/subsubsection
+structure, same two-column vs. single-column tables, `**bold**` converted
+back to `\textbf{}`, `*italic*` converted back to `\emph{}`, `|`-separated
+lines converted back to `\newline`, and `start_year`/`end_year`/`ongoing`/
+`peer_reviewed` reassembled into a year string (`2020--`, `2018--2019`,
+`2018 (P)`, etc.) for the left-hand column. Rows with `hide=TRUE` are kept
+in the sheet but left out of the generated `.tex` — the same effect as
+commenting them out in LaTeX directly, but editable from the spreadsheet.
+If every row in a table is hidden, that table (and its headers) is skipped
+entirely rather than emitted empty.
+
+Rows are grouped into tables by the explicit `entry_group` number (not by
+physical row order), so sorting or filtering the sheet doesn't break which
+rows belong together. Table style (`two_column` vs `single_column`) is
+likewise read directly from the `table_style` column rather than guessed.
+
+It depends only on base R, so no packages need to be installed.
+
+## 1. Configuration
+
+Paste the Google Sheet URL here (the normal "share" URL is fine — it gets
+converted to a CSV export link below). The sheet must be shared as
+**"Anyone with the link can view"** for this method to work without
+authentication.
+
+```{r}
+#| label: config
+
+sheet_url   <- "https://docs.google.com/spreadsheets/d/12Y8J5TZtUuy45IB0GbYPFA0ra-08Tx_WBF9Rhvfs7wE/edit?gid=1104508720#gid=1104508720"
+preamble_tex <- "cv_preamble.tex"     # static header/font setup, ships alongside this file
+output_tex   <- "CV_Nicole_regenerated.tex"
+```
+
+If the sheet is **private**, swap the reading step in section 2 for the
+`googlesheets4` package instead (commented alternative provided there) —
+`googlesheets4::read_sheet()` handles the OAuth flow for you.
+
+## 2. Read the sheet as CSV
+
+```{r}
+#| label: read-data
+
+# sheet_id <- sub(".*/d/([a-zA-Z0-9_-]+).*", "\\1", sheet_url)
+# gid      <- sub(".*[?&#]gid=([0-9]+).*", "\\1", sheet_url)
+# if (gid == sheet_url) gid <- "0"   # no gid found in the URL -> first sheet
+# 
+# csv_url <- sprintf(
+#   "https://docs.google.com/spreadsheets/d/%s/export?format=csv&gid=%s",
+#   sheet_id, gid
+# )
+# 
+# cv <- read.csv(csv_url, colClasses = "character", encoding = "UTF-8",
+#                 na.strings = character(0))
+# cv[is.na(cv)] <- ""
+
+# --- Alternative for private sheets ---
+library(googlesheets4)
+gs4_auth(email = "kliems@gmail.com")  # follow the browser OAuth prompt once
+cv <- read_sheet(sheet_url, col_types = "c")
+cv[is.na(cv)] <- ""
+```
+
+## 3. Helper functions
+
+These reverse the transformations used when the original `.tex` was
+converted to CSV: re-escape LaTeX special characters, turn `**text**`/
+`*text*` back into `\textbf{}`/`\emph{}`, and reassemble the year column
+from `start_year` / `end_year` / `ongoing` / `peer_reviewed` (`2020` +
+`ongoing=TRUE` -> `2020--`; `2018` + `2019` -> `2018--2019`; a plain `2018`
+stays `2018`; `peer_reviewed=TRUE` appends ` (P)`, matching where that
+marker sat in the original table).
+
+```{r}
+#| label: helpers
+
+escape_latex <- function(x) {
+  x <- gsub("&", "\\\\&", x)
+  x <- gsub("\\$", "\\\\$", x)
+  x <- gsub("%", "\\\\%", x)
+  x <- gsub("#", "\\\\#", x)
+  x <- gsub("_", "\\\\_", x)
+  x
+}
+
+md_to_latex <- function(x) {
+  x <- gsub("\\*\\*([^*]+)\\*\\*", "\\\\textbf{\\1}", x)  # bold first, so ** isn't eaten by the * rule
+  x <- gsub("\\*([^*]+)\\*", "\\\\emph{\\1}", x)
+  x
+}
+
+format_cell <- function(x) {
+  x <- escape_latex(x)
+  x <- md_to_latex(x)
+  gsub("\\s*\\|\\s*", "\\\\newline\n    ", x)
+}
+
+as_bool <- function(x) toupper(trimws(x)) %in% c("TRUE", "T", "1")
+
+# Reassemble start_year/end_year/ongoing/peer_reviewed into a single display string
+build_year_display <- function(start_year, end_year, ongoing, peer_reviewed) {
+  is_ongoing <- as_bool(ongoing)
+  is_peer    <- as_bool(peer_reviewed)
+  out <- character(length(start_year))
+  for (i in seq_along(start_year)) {
+    sy <- start_year[i]; ey <- end_year[i]
+    if (!nzchar(sy)) {
+      out[i] <- ""
+    } else if (is_ongoing[i]) {
+      out[i] <- paste0(sy, "--")
+    } else if (nzchar(ey) && !identical(ey, sy)) {
+      out[i] <- paste0(sy, "--", ey)
+    } else {
+      out[i] <- sy
+    }
+    if (is_peer[i] && nzchar(out[i])) out[i] <- paste(out[i], "(P)")
+  }
+  out
+}
+```
+
+*Note:* the CSV conversion step normalized typographic quotes/dashes to
+plain ASCII in the `Details` text. Those don't round-trip back to curly
+quotes or en-dashes there — the regenerated file will compile fine, but
+with plain `"..."` quotes and `-` instead of `` `...' `` and `--` inside
+free text. Reconstructed year ranges (e.g. `2018--2019`) are always written
+with a full 4-digit end year rather than the original's occasional 2-digit
+shorthand (`2018--19`) — cosmetically different, functionally identical.
+
+## 4. Group rows into table blocks
+
+Rows are grouped by their `entry_group` number (regardless of physical
+position in the sheet), then the resulting groups are put back in
+`entry_group` order — the order the tables originally appeared in the
+document.
+
+```{r}
+#| label: group-blocks
+
+cv$Year_display <- build_year_display(cv$start_year, cv$end_year,
+                                       cv$ongoing, cv$peer_reviewed)
+
+group_ids <- as.integer(cv$entry_group)
+blocks    <- split(seq_len(nrow(cv)), group_ids)
+blocks    <- blocks[order(as.integer(names(blocks)))]
+```
+
+## 5. Build the document body
+
+```{r}
+#| label: build-body
+
+body_lines <- character(0)
+last_sec <- last_sub <- last_subsub <- NA_character_
+
+for (idx in blocks) {
+  rows <- cv[idx, , drop = FALSE]
+  rows <- rows[!as_bool(rows$hide), , drop = FALSE]
+  if (nrow(rows) == 0) next  # every row in this table is hidden -> skip it entirely
+
+  sec    <- rows$Section[1]
+  sub    <- rows$Subsection[1]
+  subsub <- rows$Subsubsection[1]
+
+  if (!identical(sec, last_sec)) {
+    body_lines <- c(body_lines, sprintf("\\section*{%s}", sec))
+    last_sub <- NA_character_
+    last_subsub <- NA_character_
+  }
+  if (nzchar(sub) && !identical(sub, last_sub)) {
+    body_lines <- c(body_lines, sprintf("\\subsection*{%s}", sub))
+    last_subsub <- NA_character_
+  }
+  if (nzchar(subsub) && !identical(subsub, last_subsub)) {
+    body_lines <- c(body_lines, sprintf("\\subsubsection*{%s}", subsub))
+  }
+
+  has_year <- identical(rows$table_style[1], "two_column")
+  colspec  <- if (has_year) "Q[j, 6.3em]X" else "X"
+  body_lines <- c(body_lines,
+    sprintf("\\noindent\\begin{longtblr}{width=\\textwidth, colspec={%s}}", colspec))
+
+  for (r in seq_len(nrow(rows))) {
+    detail <- format_cell(rows$Details[r])
+    if (has_year) {
+      yr <- escape_latex(rows$Year_display[r])
+      body_lines <- c(body_lines, sprintf("  %s & %s\\\\", yr, detail))
+    } else {
+      body_lines <- c(body_lines, sprintf("  %s\\\\", detail))
+    }
+  }
+  body_lines <- c(body_lines, "\\end{longtblr}", "")
+
+  last_sec <- sec
+  if (nzchar(sub))    last_sub    <- sub
+  if (nzchar(subsub)) last_subsub <- subsub
+}
+```
+
+## 6. Assemble and write the .tex file
+
+```{r}
+#| label: write-file
+
+preamble <- readLines(preamble_tex, encoding = "UTF-8", warn = FALSE)
+writeLines(c(preamble, body_lines, "\\end{document}"), output_tex, useBytes = TRUE)
+
+cat("Wrote", length(body_lines), "body lines across", length(blocks),
+    "table blocks to", output_tex, "\n")
+```
+
+Compile the result with `xelatex` (the original relies on `fontspec` and
+specific `.otf` font files under `./fonts/`, so `pdflatex` won't work —
+make sure that `fonts/` folder sits next to the generated `.tex` file).
+
+## Keeping the sheet itself easy to maintain
+
+`sections_reference.csv` (shipped alongside this script) lists every valid
+`entry_group` / `table_style` / `Section` / `Subsection` / `Subsubsection`
+combination as one row per table. Import it as a second tab in the Google
+Sheet, then in the main tab select the `Section`, `Subsection`, and
+`Subsubsection` columns and add **Data > Data validation > Dropdown (from a
+range)** pointing at that tab's columns. That way a typo or stray trailing
+space can't silently create a phantom section — the cell just won't accept
+it. The same tab is a handy lookup when adding a new row: find the
+`entry_group` number for the table you're adding to, or pick the next
+unused integer to start a new table. To temporarily pull an entry (or a
+whole table) out of the compiled CV without deleting it, set `hide` to
+`TRUE` on the relevant row(s) rather than removing them.

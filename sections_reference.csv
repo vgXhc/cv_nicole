@@ -1,0 +1,25 @@
+﻿entry_group,table_style,Section,Subsection,Subsubsection
+1,two_column,Formal college and university education,,
+2,two_column,Title of dissertation and name(s) of supervisors,,
+3,two_column,Positions held,,
+4,two_column,Honors and awards,,
+5,two_column,Grants,Pending,
+6,two_column,Grants,Current,
+7,two_column,Grants,Completed,
+8,two_column,Positions held that require scholarly competence,,
+9,two_column,Bibliography (P: peer reviewed),Books and monographs,
+10,two_column,Bibliography (P: peer reviewed),Articles and contributions to edited volumes and handbooks,
+11,two_column,Bibliography (P: peer reviewed),Book reviews,
+12,two_column,Bibliography (P: peer reviewed),"Lectures and scholarly papers; conference organization; participation in panels, and similar matters",Invited presentations
+13,two_column,Bibliography (P: peer reviewed),"Lectures and scholarly papers; conference organization; participation in panels, and similar matters",Selected conference and workshop presentations
+14,two_column,Bibliography (P: peer reviewed),"Lectures and scholarly papers; conference organization; participation in panels, and similar matters",Campus talks
+15,two_column,Bibliography (P: peer reviewed),"Lectures and scholarly papers; conference organization; participation in panels, and similar matters",Other conference and workshop participation
+16,two_column,Bibliography (P: peer reviewed),"Lectures and scholarly papers; conference organization; participation in panels, and similar matters",Panels organized
+17,two_column,Courses taught at UW-Madison and other contributions to the university's instructional mission,Courses taught,
+18,two_column,Courses taught at UW-Madison and other contributions to the university's instructional mission,Honors and master's theses and Ph. D. dissertations,Ph. D. dissertation committees
+19,two_column,Courses taught at UW-Madison and other contributions to the university's instructional mission,Honors and master's theses and Ph. D. dissertations,Prelim fields supervised
+20,single_column,Courses taught at UW-Madison and other contributions to the university's instructional mission,Other contributions to the university's instructional mission,Modules taught in other courses/training programs
+21,two_column,Courses taught at UW-Madison and other contributions to the university's instructional mission,Other contributions to the university's instructional mission,Presentations to student organizations
+22,two_column,Service,Institutional service,
+23,two_column,Service,Institutional service,Professional service
+24,two_column,Service,Institutional service,Public service

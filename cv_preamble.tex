@@ -1,0 +1,113 @@
+\documentclass[DIV=11]{scrartcl}
+\usepackage[final]{pdfpages}
+\usepackage{tabularray}
+\usepackage[english]{babel}
+\usepackage{scrlayer-scrpage}
+
+\usepackage{fontspec}
+\defaultfontfeatures{Mapping=tex-text,Scale=MatchLowercase}
+\setmainfont{MinionPro}[
+    UprightFont=./fonts/MinionPro/MinionPro-Regular.otf,
+    BoldFont=./fonts/MinionPro/MinionPro-Bold.otf,
+    ItalicFont=./fonts/MinionPro/MinionPro-It.otf,
+    BoldItalicFont=./fonts/MinionPro/MinionPro-BoldIt.otf
+    ]
+\setsansfont{MyriadPro}[
+    UprightFont=./fonts/MyriadPro/MyriadPro-Regular.otf,
+    BoldFont=./fonts/MyriadPro/MyriadPro-Bold.otf,
+    ItalicFont=./fonts/MyriadPro/MyriadPro-It.otf,
+    BoldItalicFont=./fonts/MyriadPro/MyriadPro-BoldIt.otf
+    ]
+\usepackage[normalem]{ulem}
+\newcommand{\grad}{\textsuperscript{\textdagger} }
+
+\newcommand{\undergrad}{\textsuperscript{*} }
+
+\usepackage{hyperref}
+  \hypersetup{
+      pdfauthor={Nicole C. Nelson},
+      pdftitle={Curriculum Vitae}
+      }
+\usepackage{url}
+
+\makeatletter
+\renewcommand\section{\scr@startsection
+   {section}{1}{0mm}%         % name, ebene, einzug
+   {.5\baselineskip}%            % vor-abstand
+   {.4\baselineskip}%            % nach-abstand
+   {\mdseries\sffamily\Large}%      % layout
+   }
+\makeatother
+\makeatletter
+\renewcommand\subsection{\scr@startsection
+   {subsection}{2}{0mm}%      % name, ebene, einzug
+   {.5\baselineskip}%            % vor-abstand
+   {.2\baselineskip}%            % nach-abstand
+   {\mdseries\sffamily\large}%           % layout
+   }
+\makeatother 
+
+% Name.
+% Formal college and university education.
+% Title of dissertation and name(s) of supervisor(s).
+% Positions held, listed chronologically (account for any gaps).
+% Honors, grants, and awards since Ph.D. or other terminal degree.
+% Positions held that require scholarly competence (editorial boards or other positions which involve
+% refereeing articles for publication, research boards of scholarly organizations, positions requiring
+% consultation for foundation or government grants, membership in professional organizations, and the
+% like).
+% Bibliography in accepted bibliographic form, indicating number or range of pages and publication status,
+% as listed below:
+% a. Books and monographs.
+% b. Editions and collections.
+% c. Articles and contributions to edited volumes and handbooks (both print and digital).
+% Peer-reviewed publications should be marked “[P]”.
+% d. Textbooks.
+% e. UW-Extension and other continuing education publications: teaching materials, media
+% productions, study guides, and similar items proper to the continuing education mission.
+% f. Book reviews and other critical reviews.
+% g. Computer software.
+
+% ARTS & HUMANITIES TENURE GUIDELINES / page 6
+% h. Lectures and scholarly papers presented; conference organization; participation in panels and
+% service on juries; consultancies, advice provided, and similar matters.
+% i. Work submitted for publication but not yet accepted (give particulars).
+% j. Work in progress (give a statement concerning its nature, status, and estimated date of
+% completion).
+% In the case of candidates in the arts, include as well:
+% a. Exhibitions, commissions, works performed, plays directed, performances given, and so on.
+% Group the listings according to standard professional criteria (international/national/
+% statewide/regional/local significance; solo/group; juried/invitational, etc.).
+% b. Grants, awards, residencies, catalogs, collections, archives, and other relevant professional
+% credentials.
+% Complete semester-by-semester list of courses taught at the University of Wisconsin - Madison and
+% other contributions to the university’s instructional mission. The latter should include guest lectures,
+% production of educational materials, seminars led, and workshops and conferences organized around
+% topics of curriculum and pedagogy.
+% List honors and master’s degree theses and Ph.D. dissertations directed, and thesis and dissertation
+% committees sat on.
+% Service (see N for definitions and discussion):
+% a. Institutional service.
+% b. Professional service.
+% c. Public service.
+
+\title{}
+\date{}
+
+\widowpenalty=10000
+\clubpenalty=10000
+\begin{document}
+
+\section*{\huge Curriculum Vitae}
+\section*{Nicole C.~Nelson}
+% noindent\begin{longtabu} to \linewidth {p{6.3em}X}
+% \large{Nicole C.~Nelson}&\\
+% \\
+% \end{longtblr}
+\DefTblrTemplate{contfoot-text}{default}{}
+\DefTblrTemplate{conthead-text}{default}{}
+
+\DefTblrTemplate{caption-tag}{default}{}
+\DefTblrTemplate{caption-sep}{default}{}
+\DefTblrTemplate{caption-text}{default}{\InsertTblrText{caption}}
+
