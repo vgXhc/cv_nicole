@@ -1,6 +1,6 @@
-Generate a LaTeX CV following UW--Madison conventions based on data from a Google Sheet.
+Generate a LaTeX CV following certain UW–Madison conventions for faculty CVs, based on data from a Google Sheet.
 
-The `update_cv.sh` script goes through all steps to generate the pdf and commit it to GitHub.
+The `update_cv.sh` script goes through all steps to generate the pdf and commits it to GitHub.
 
 # Prerequisites
 - Quarto
