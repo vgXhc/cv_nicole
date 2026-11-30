@@ -9,13 +9,14 @@ end_year, ongoing, peer_reviewed, hide, Details` — and rebuilds the original
 `longtblr`-based LaTeX file from it: same section/subsection/subsubsection
 structure, same two-column vs. single-column tables, `**bold**` converted
 back to `\textbf{}`, `*italic*` converted back to `\emph{}`, `|`-separated
-lines converted back to `\newline`, and `start_year`/`end_year`/`ongoing`/
-`peer_reviewed` reassembled into a year string (`2020--`, `2018--2019`,
-`2018 (P)`, etc.) for the left-hand column. Rows with `hide=TRUE` are kept
-in the sheet but left out of the generated `.tex` — the same effect as
-commenting them out in LaTeX directly, but editable from the spreadsheet.
-If every row in a table is hidden, that table (and its headers) is skipped
-entirely rather than emitted empty.
+lines converted back to `\newline`, quotation marks normalized to proper
+curly quotes regardless of how they were typed (see step 3), and
+`start_year`/`end_year`/`ongoing`/`peer_reviewed` reassembled into a year
+string (`2020--`, `2018--2019`, `2018 (P)`, etc.) for the left-hand column.
+Rows with `hide=TRUE` are kept in the sheet but left out of the generated
+`.tex` — the same effect as commenting them out in LaTeX directly, but
+editable from the spreadsheet. If every row in a table is hidden, that
+table (and its headers) is skipped entirely rather than emitted empty.
 
 Rows are grouped into tables by the explicit `entry_group` number (not by
 physical row order), so sorting or filtering the sheet doesn't break which
@@ -47,25 +48,26 @@ If the sheet is **private**, swap the reading step in section 2 for the
 
 ```{r}
 #| label: read-data
+googlesheets4::gs4_deauth()
+sheet_id <- sub(".*/d/([a-zA-Z0-9_-]+).*", "\\1", sheet_url)
+gid      <- sub(".*[?&#]gid=([0-9]+).*", "\\1", sheet_url)
+if (gid == sheet_url) gid <- "0"   # no gid found in the URL -> first sheet
 
-# sheet_id <- sub(".*/d/([a-zA-Z0-9_-]+).*", "\\1", sheet_url)
-# gid      <- sub(".*[?&#]gid=([0-9]+).*", "\\1", sheet_url)
-# if (gid == sheet_url) gid <- "0"   # no gid found in the URL -> first sheet
-# 
-# csv_url <- sprintf(
-#   "https://docs.google.com/spreadsheets/d/%s/export?format=csv&gid=%s",
-#   sheet_id, gid
-# )
-# 
-# cv <- read.csv(csv_url, colClasses = "character", encoding = "UTF-8",
-#                 na.strings = character(0))
-# cv[is.na(cv)] <- ""
+csv_url <- sprintf(
+  "https://docs.google.com/spreadsheets/d/%s/export?format=csv&gid=%s",
+  sheet_id, gid
+)
+
+cv <- read.csv(csv_url, colClasses = "character", encoding = "UTF-8",
+                na.strings = character(0))
+cv[is.na(cv)] <- ""
 
 # --- Alternative for private sheets ---
-library(googlesheets4)
-gs4_auth(email = "kliems@gmail.com")  # follow the browser OAuth prompt once
-cv <- read_sheet(sheet_url, col_types = "c")
-cv[is.na(cv)] <- ""
+# library(googlesheets4)
+# gs4_deauth()
+# gs4_auth(email = "kliems@gmail.com")  # follow the browser OAuth prompt once
+# cv <- read_sheet(sheet_url, col_types = "c")
+# cv[is.na(cv)] <- ""
 ```
 
 ## 3. Helper functions
@@ -102,6 +104,39 @@ format_cell <- function(x) {
   gsub("\\s*\\|\\s*", "\\\\newline\n    ", x)
 }
 
+# Accepts quotes typed any of three ways in the sheet -- LaTeX convention
+# (``word'' / `word'), literal curly quotes ("word"/'word'), or plain
+# straight quotes from a normal keyboard ("word") -- and normalizes all of
+# them to proper directional Unicode curly quotes. Safe to run on data that
+# already has curly quotes (a no-op there), so it's applied to every row
+# unconditionally rather than only to newly-added ones.
+normalize_quotes <- function(x) {
+  # doubled backtick / doubled straight-quote (LaTeX ``word'' convention)
+  x <- gsub("``", "\u201c", x, fixed = TRUE)
+  x <- gsub("''", "\u201d", x, fixed = TRUE)
+  # any remaining plain straight double quotes ("word") -> alternate open/close
+  x <- vapply(x, function(s) {
+    if (!grepl('"', s, fixed = TRUE)) return(s)
+    parts <- strsplit(s, '"', fixed = TRUE)[[1]]
+    out <- parts[1]
+    open <- TRUE
+    if (length(parts) > 1) {
+      for (j in 2:length(parts)) {
+        out <- paste0(out, if (open) "\u201c" else "\u201d", parts[j])
+        open <- !open
+      }
+    }
+    out
+  }, character(1), USE.NAMES = FALSE)
+  # single backtick+...+straight-quote (LaTeX `word' convention) -> curly single
+  x <- gsub("`([^`'\"\u201c\u201d]*)'", "\u2018\\1\u2019", x, perl = TRUE)
+  # any remaining stray straight apostrophe -> typographic right single quote
+  x <- gsub("'", "\u2019", x, fixed = TRUE)
+  # any remaining stray backtick -> typographic left single quote
+  x <- gsub("`", "\u2018", x, fixed = TRUE)
+  x
+}
+
 as_bool <- function(x) toupper(trimws(x)) %in% c("TRUE", "T", "1")
 
 # Reassemble start_year/end_year/ongoing/peer_reviewed into a single display string
@@ -126,13 +161,20 @@ build_year_display <- function(start_year, end_year, ongoing, peer_reviewed) {
 }
 ```
 
-*Note:* the CSV conversion step normalized typographic quotes/dashes to
-plain ASCII in the `Details` text. Those don't round-trip back to curly
-quotes or en-dashes there — the regenerated file will compile fine, but
-with plain `"..."` quotes and `-` instead of `` `...' `` and `--` inside
-free text. Reconstructed year ranges (e.g. `2018--2019`) are always written
-with a full 4-digit end year rather than the original's occasional 2-digit
-shorthand (`2018--19`) — cosmetically different, functionally identical.
+*Note:* `normalize_quotes()` runs on `Section`, `Subsection`, `Subsubsection`,
+and `Details` every time this script runs, so you can type new entries
+however's easiest — plain straight quotes from a normal keyboard
+(`"like this"`), the LaTeX convention (`` `` like this'' ``), or literal
+curly quotes pasted in directly — and they'll all normalize to proper
+directional Unicode curly quotes in the output. It's a no-op on text that's
+already curly, so re-running this script repeatedly won't change existing
+entries. Dashes inside free text were normalized to plain ASCII hyphens
+during the original CSV conversion, though, and don't round-trip back to
+en-dashes (only the reconstructed year ranges get `--`, via
+`build_year_display()`). Reconstructed year ranges (e.g. `2018--2019`) are
+always written with a full 4-digit end year rather than the original's
+occasional 2-digit shorthand (`2018--19`) — cosmetically different,
+functionally identical.
 
 ## 4. Group rows into table blocks
 
@@ -143,6 +185,10 @@ document.
 
 ```{r}
 #| label: group-blocks
+
+for (col in c("Section", "Subsection", "Subsubsection", "Details")) {
+  cv[[col]] <- normalize_quotes(cv[[col]])
+}
 
 cv$Year_display <- build_year_display(cv$start_year, cv$end_year,
                                        cv$ongoing, cv$peer_reviewed)
